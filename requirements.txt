@@ -1,0 +1,9 @@
+﻿Flask
+Flask-SocketIO
+Scapy
+PyYAML
+pandas
+scikit-learn
+joblib
+pytest
+jupyter

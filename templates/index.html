@@ -3,18 +3,698 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Mini-IDS</title>
+
+    <title>Mini-IDS | Tableau de bord</title>
+
+    <style>
+        :root {
+            --bg: #f3f5f9;
+            --surface: #ffffff;
+            --border: #e2e7ef;
+            --text: #1f2a37;
+            --muted: #6b7889;
+            --primary: #17365d;
+            --signature: #e67e22;
+            --ml: #2980b9;
+            --ips: #8e44ad;
+            --high: #c62828;
+            --medium: #ef8f00;
+            --low: #2e7d32;
+            --radius: 10px;
+            --shadow: 0 1px 3px rgba(16, 24, 40, 0.06), 0 1px 2px rgba(16, 24, 40, 0.04);
+        }
+
+        * { box-sizing: border-box; }
+
+        body {
+            font-family: "Segoe UI", Roboto, Arial, sans-serif;
+            background: var(--bg);
+            margin: 0;
+            color: var(--text);
+            font-size: 14px;
+        }
+
+        /* En-tête */
+
+        header {
+            background: var(--primary);
+            color: #fff;
+            padding: 18px 32px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 16px;
+            flex-wrap: wrap;
+        }
+
+        header h1 {
+            margin: 0;
+            font-size: 22px;
+        }
+
+        header .subtitle {
+            margin: 4px 0 0;
+            color: #c4d3e6;
+            font-size: 13px;
+        }
+
+        .live {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            font-size: 13px;
+            color: #dbe6f3;
+        }
+
+        .live-dot {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            background: #2ecc71;
+            box-shadow: 0 0 0 0 rgba(46, 204, 113, 0.6);
+            animation: pulse 2s infinite;
+        }
+
+        .live.paused .live-dot {
+            background: #95a5a6;
+            animation: none;
+        }
+
+        @keyframes pulse {
+            0%   { box-shadow: 0 0 0 0 rgba(46, 204, 113, 0.6); }
+            70%  { box-shadow: 0 0 0 8px rgba(46, 204, 113, 0); }
+            100% { box-shadow: 0 0 0 0 rgba(46, 204, 113, 0); }
+        }
+
+        .btn {
+            border: 1px solid rgba(255, 255, 255, 0.35);
+            background: transparent;
+            color: #fff;
+            padding: 6px 12px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 13px;
+        }
+
+        .btn:hover { background: rgba(255, 255, 255, 0.1); }
+
+        main {
+            padding: 24px 32px 40px;
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+
+        h2 {
+            font-size: 16px;
+            color: var(--primary);
+            margin: 0 0 14px;
+        }
+
+        .card {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: var(--radius);
+            box-shadow: var(--shadow);
+            padding: 20px;
+        }
+
+        /* Indicateurs */
+
+        .stats-container {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 16px;
+            margin-bottom: 20px;
+        }
+
+        .stats-card {
+            border-top: 4px solid var(--primary);
+        }
+
+        .stats-card h3 {
+            font-size: 13px;
+            font-weight: 600;
+            color: var(--muted);
+            margin: 0;
+            text-transform: uppercase;
+            letter-spacing: 0.04em;
+        }
+
+        .stats-card .value {
+            font-size: 32px;
+            font-weight: 700;
+            margin: 8px 0 4px;
+            font-variant-numeric: tabular-nums;
+        }
+
+        .stats-card .hint {
+            color: var(--muted);
+            font-size: 12px;
+            margin: 0;
+        }
+
+        .stats-card.total     { border-top-color: var(--primary); }
+        .stats-card.signature { border-top-color: var(--signature); }
+        .stats-card.ml        { border-top-color: var(--ml); }
+        .stats-card.ips       { border-top-color: var(--ips); }
+
+        /* Répartition */
+
+        .split-bar {
+            display: flex;
+            height: 12px;
+            border-radius: 6px;
+            overflow: hidden;
+            background: var(--border);
+            margin: 6px 0 10px;
+        }
+
+        .split-bar span { display: block; height: 100%; transition: width 0.4s; }
+        .split-bar .sig { background: var(--signature); }
+        .split-bar .ml  { background: var(--ml); }
+
+        .legend {
+            display: flex;
+            gap: 18px;
+            font-size: 12px;
+            color: var(--muted);
+        }
+
+        .legend i {
+            display: inline-block;
+            width: 10px;
+            height: 10px;
+            border-radius: 2px;
+            margin-right: 6px;
+            vertical-align: -1px;
+        }
+
+        .panels {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 16px;
+            margin-bottom: 20px;
+        }
+
+        .bar-list {
+            list-style: none;
+            padding: 0;
+            margin: 0;
+        }
+
+        .bar-list li { margin-bottom: 12px; }
+        .bar-list li:last-child { margin-bottom: 0; }
+
+        .bar-label {
+            display: flex;
+            justify-content: space-between;
+            font-size: 13px;
+            margin-bottom: 4px;
+        }
+
+        .bar-label .name {
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+            padding-right: 8px;
+        }
+
+        .bar-label .count {
+            font-weight: 600;
+            font-variant-numeric: tabular-nums;
+        }
+
+        .bar-track {
+            height: 8px;
+            background: var(--border);
+            border-radius: 4px;
+            overflow: hidden;
+        }
+
+        .bar-fill {
+            height: 100%;
+            border-radius: 4px;
+            transition: width 0.4s;
+        }
+
+        .bar-fill.rule { background: var(--signature); }
+        .bar-fill.ip   { background: var(--ips); }
+
+        .mono { font-family: Consolas, "Courier New", monospace; }
+
+        .muted { color: var(--muted); }
+
+        /* Historique */
+
+        .toolbar {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+            align-items: center;
+            margin-bottom: 14px;
+        }
+
+        .toolbar h2 { margin: 0 auto 0 0; }
+
+        .toolbar input,
+        .toolbar select {
+            padding: 7px 10px;
+            border: 1px solid var(--border);
+            border-radius: 6px;
+            font-size: 13px;
+            background: #fff;
+            color: var(--text);
+        }
+
+        .toolbar input { min-width: 240px; }
+
+        .table-container {
+            overflow: auto;
+            max-height: 520px;
+            border: 1px solid var(--border);
+            border-radius: 8px;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+
+        th, td {
+            padding: 10px 12px;
+            text-align: left;
+            border-bottom: 1px solid var(--border);
+            vertical-align: top;
+        }
+
+        th {
+            position: sticky;
+            top: 0;
+            background: #f8fafc;
+            color: var(--muted);
+            font-size: 12px;
+            text-transform: uppercase;
+            letter-spacing: 0.04em;
+            z-index: 1;
+        }
+
+        tbody tr:hover { background: #f5f8fc; }
+
+        tbody tr.new { animation: highlight 2.5s ease-out; }
+
+        @keyframes highlight {
+            from { background: #fff4d6; }
+            to   { background: transparent; }
+        }
+
+        td.time { white-space: nowrap; font-variant-numeric: tabular-nums; }
+
+        .badge {
+            display: inline-block;
+            padding: 2px 8px;
+            border-radius: 999px;
+            font-size: 11px;
+            font-weight: 700;
+            letter-spacing: 0.03em;
+            white-space: nowrap;
+        }
+
+        .badge.sev-HIGH, .badge.sev-CRITICAL { background: #fdecea; color: var(--high); }
+        .badge.sev-MEDIUM { background: #fff3e0; color: var(--medium); }
+        .badge.sev-LOW    { background: #e8f5e9; color: var(--low); }
+        .badge.sev-UNKNOWN { background: #eceff1; color: var(--muted); }
+
+        .badge.engine-Signature { background: #fdf0e3; color: #b35c0f; }
+        .badge.engine-ML        { background: #e3f0fa; color: #1f6391; }
+
+        .empty {
+            text-align: center;
+            padding: 28px;
+            color: var(--muted);
+        }
+
+        .table-footer {
+            margin-top: 10px;
+            font-size: 12px;
+            color: var(--muted);
+        }
+
+        /* Responsive */
+
+        @media (max-width: 1100px) {
+            .stats-container { grid-template-columns: repeat(2, 1fr); }
+            .panels { grid-template-columns: 1fr 1fr; }
+        }
+
+        @media (max-width: 700px) {
+            header, main { padding-left: 16px; padding-right: 16px; }
+            .stats-container, .panels { grid-template-columns: 1fr; }
+            .toolbar input { min-width: 0; width: 100%; }
+        }
+    </style>
 </head>
+
 <body>
 
-    <h1>Bienvenue dans Mini-IDS</h1>
+    <header>
+        <div>
+            <h1>Mini-IDS — Tableau de bord</h1>
+            <p class="subtitle">
+                Système hybride de détection d'intrusions réseau
+                par signatures et apprentissage automatique.
+            </p>
+        </div>
 
-    <p>
-        Système hybride de détection d'intrusions réseau
-        par signatures et apprentissage automatique.
-    </p>
+        <div class="live" id="live">
+            <span class="live-dot"></span>
+            <span id="live-text">Actualisation auto · 10 s</span>
+            <button class="btn" id="toggle-refresh" type="button">Pause</button>
+            <button class="btn" id="refresh-now" type="button">Actualiser</button>
+        </div>
+    </header>
 
-    <p>Notre application Flask fonctionne !</p>
+    <main>
+
+        <!-- Indicateurs -->
+
+        <section class="stats-container">
+
+            <div class="card stats-card total">
+                <h3>Total des alertes</h3>
+                <p class="value" id="total-alerts">{{ total_alerts }}</p>
+                <p class="hint">Dernière : <span id="last-alert">{{ last_alert or "—" }}</span></p>
+            </div>
+
+            <div class="card stats-card signature">
+                <h3>Détection par signatures</h3>
+                <p class="value" id="signature-alerts">{{ signature_alerts }}</p>
+                <p class="hint" id="signature-pct">
+                    {{ ((signature_alerts / total_alerts * 100) | round | int) if total_alerts else 0 }} % des alertes
+                </p>
+            </div>
+
+            <div class="card stats-card ml">
+                <h3>Détection par Machine Learning</h3>
+                <p class="value" id="ml-alerts">{{ ml_alerts }}</p>
+                <p class="hint" id="ml-pct">
+                    {{ ((ml_alerts / total_alerts * 100) | round | int) if total_alerts else 0 }} % des alertes
+                </p>
+            </div>
+
+            <div class="card stats-card ips">
+                <h3>IP sources distinctes</h3>
+                <p class="value" id="unique-ips">{{ unique_ips }}</p>
+                <p class="hint">Adresses ayant déclenché une alerte</p>
+            </div>
+
+        </section>
+
+        <!-- Répartition -->
+
+        <section class="panels">
+
+            <div class="card">
+                <h2>Répartition par moteur</h2>
+                <div class="split-bar">
+                    <span class="sig" id="split-sig"
+                          style="width: {{ (signature_alerts / total_alerts * 100) if total_alerts else 0 }}%"></span>
+                    <span class="ml" id="split-ml"
+                          style="width: {{ (ml_alerts / total_alerts * 100) if total_alerts else 0 }}%"></span>
+                </div>
+                <div class="legend">
+                    <span><i style="background: var(--signature)"></i>Signatures</span>
+                    <span><i style="background: var(--ml)"></i>Machine Learning</span>
+                </div>
+
+                <h2 style="margin-top: 22px;">Sévérité</h2>
+                <ul class="bar-list" id="severity-list">
+                    {% for sev, count in severities.items() %}
+                    <li>
+                        <div class="bar-label">
+                            <span class="name"><span class="badge sev-{{ sev }}">{{ sev }}</span></span>
+                            <span class="count">{{ count }}</span>
+                        </div>
+                    </li>
+                    {% else %}
+                    <li class="muted">Aucune donnée.</li>
+                    {% endfor %}
+                </ul>
+            </div>
+
+            <div class="card">
+                <h2>Règles les plus déclenchées</h2>
+                <ul class="bar-list" id="top-rules">
+                    {% set max_rule = top_rules[0][1] if top_rules else 1 %}
+                    {% for name, count in top_rules %}
+                    <li>
+                        <div class="bar-label">
+                            <span class="name">{{ name }}</span>
+                            <span class="count">{{ count }}</span>
+                        </div>
+                        <div class="bar-track">
+                            <div class="bar-fill rule" style="width: {{ count / max_rule * 100 }}%"></div>
+                        </div>
+                    </li>
+                    {% else %}
+                    <li class="muted">Aucune donnée.</li>
+                    {% endfor %}
+                </ul>
+            </div>
+
+            <div class="card">
+                <h2>IP sources les plus actives</h2>
+                <ul class="bar-list" id="top-ips">
+                    {% set max_ip = top_ips[0][1] if top_ips else 1 %}
+                    {% for ip, count in top_ips %}
+                    <li>
+                        <div class="bar-label">
+                            <span class="name mono">{{ ip }}</span>
+                            <span class="count">{{ count }}</span>
+                        </div>
+                        <div class="bar-track">
+                            <div class="bar-fill ip" style="width: {{ count / max_ip * 100 }}%"></div>
+                        </div>
+                    </li>
+                    {% else %}
+                    <li class="muted">Aucune donnée.</li>
+                    {% endfor %}
+                </ul>
+            </div>
+
+        </section>
+
+        <!-- Historique des alertes -->
+
+        <section class="card">
+
+            <div class="toolbar">
+                <h2>Historique des alertes</h2>
+                <input type="search" id="search" placeholder="Rechercher (IP, règle, description)…">
+                <select id="filter-engine">
+                    <option value="">Tous les moteurs</option>
+                    <option value="Signature">Signatures</option>
+                    <option value="ML">Machine Learning</option>
+                </select>
+                <select id="filter-severity">
+                    <option value="">Toutes sévérités</option>
+                    <option value="CRITICAL">CRITICAL</option>
+                    <option value="HIGH">HIGH</option>
+                    <option value="MEDIUM">MEDIUM</option>
+                    <option value="LOW">LOW</option>
+                </select>
+            </div>
+
+            <div class="table-container">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Date</th>
+                            <th>Moteur</th>
+                            <th>Règle</th>
+                            <th>Source IP</th>
+                            <th>Description</th>
+                            <th>Sévérité</th>
+                        </tr>
+                    </thead>
+
+                    <tbody id="alerts-body">
+                        {% for alert in alerts %}
+                        <tr data-engine="{{ alert.engine }}" data-severity="{{ alert.severity }}">
+                            <td class="time">{{ alert.timestamp }}</td>
+                            <td><span class="badge engine-{{ alert.engine }}">{{ alert.engine }}</span></td>
+                            <td>{{ alert.rule_name }}</td>
+                            <td class="mono">{{ alert.source_ip }}</td>
+                            <td>{{ alert.description }}</td>
+                            <td><span class="badge sev-{{ alert.severity }}">{{ alert.severity }}</span></td>
+                        </tr>
+                        {% else %}
+                        <tr>
+                            <td colspan="6" class="empty">Aucune alerte enregistrée.</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+
+            <p class="table-footer" id="table-footer"></p>
+
+        </section>
+
+    </main>
+
+    <script>
+        (function () {
+            const REFRESH_MS = 10000;
+            let timer = null;
+            let paused = false;
+            let lastTotal = {{ total_alerts }};
+
+            const $ = (id) => document.getElementById(id);
+
+            function escapeHtml(value) {
+                return String(value ?? "").replace(/[&<>"']/g, (c) => ({
+                    "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+                })[c]);
+            }
+
+            function pct(part, total) {
+                return total ? (part / total) * 100 : 0;
+            }
+
+            function renderBarList(el, items, cls, mono) {
+                if (!items.length) {
+                    el.innerHTML = '<li class="muted">Aucune donnée.</li>';
+                    return;
+                }
+                const max = items[0][1] || 1;
+                el.innerHTML = items.map(([name, count]) => `
+                    <li>
+                        <div class="bar-label">
+                            <span class="name${mono ? " mono" : ""}">${escapeHtml(name)}</span>
+                            <span class="count">${count}</span>
+                        </div>
+                        <div class="bar-track">
+                            <div class="bar-fill ${cls}" style="width: ${(count / max) * 100}%"></div>
+                        </div>
+                    </li>`).join("");
+            }
+
+            function renderSeverities(el, severities) {
+                const entries = Object.entries(severities);
+                if (!entries.length) {
+                    el.innerHTML = '<li class="muted">Aucune donnée.</li>';
+                    return;
+                }
+                el.innerHTML = entries.map(([sev, count]) => `
+                    <li>
+                        <div class="bar-label">
+                            <span class="name"><span class="badge sev-${escapeHtml(sev)}">${escapeHtml(sev)}</span></span>
+                            <span class="count">${count}</span>
+                        </div>
+                    </li>`).join("");
+            }
+
+            function renderTable(alerts, newCount) {
+                const body = $("alerts-body");
+                if (!alerts.length) {
+                    body.innerHTML = '<tr><td colspan="6" class="empty">Aucune alerte enregistrée.</td></tr>';
+                    return;
+                }
+                body.innerHTML = alerts.map((a, i) => `
+                    <tr data-engine="${escapeHtml(a.engine)}" data-severity="${escapeHtml(a.severity)}"
+                        class="${i < newCount ? "new" : ""}">
+                        <td class="time">${escapeHtml(a.timestamp)}</td>
+                        <td><span class="badge engine-${escapeHtml(a.engine)}">${escapeHtml(a.engine)}</span></td>
+                        <td>${escapeHtml(a.rule_name)}</td>
+                        <td class="mono">${escapeHtml(a.source_ip)}</td>
+                        <td>${escapeHtml(a.description)}</td>
+                        <td><span class="badge sev-${escapeHtml(a.severity)}">${escapeHtml(a.severity)}</span></td>
+                    </tr>`).join("");
+            }
+
+            function applyFilters() {
+                const query = $("search").value.trim().toLowerCase();
+                const engine = $("filter-engine").value;
+                const severity = $("filter-severity").value;
+                const rows = $("alerts-body").querySelectorAll("tr[data-engine]");
+                let visible = 0;
+
+                rows.forEach((row) => {
+                    const match =
+                        (!query || row.textContent.toLowerCase().includes(query)) &&
+                        (!engine || row.dataset.engine === engine) &&
+                        (!severity || row.dataset.severity === severity);
+                    row.style.display = match ? "" : "none";
+                    if (match) visible++;
+                });
+
+                $("table-footer").textContent = rows.length
+                    ? `${visible} alerte(s) affichée(s) sur ${rows.length}`
+                    : "";
+            }
+
+            function render(data) {
+                const total = data.total_alerts;
+                const newCount = Math.max(0, total - lastTotal);
+                lastTotal = total;
+
+                $("total-alerts").textContent = total;
+                $("signature-alerts").textContent = data.signature_alerts;
+                $("ml-alerts").textContent = data.ml_alerts;
+                $("unique-ips").textContent = data.unique_ips;
+                $("last-alert").textContent = data.last_alert || "—";
+                $("signature-pct").textContent = `${Math.round(pct(data.signature_alerts, total))} % des alertes`;
+                $("ml-pct").textContent = `${Math.round(pct(data.ml_alerts, total))} % des alertes`;
+                $("split-sig").style.width = `${pct(data.signature_alerts, total)}%`;
+                $("split-ml").style.width = `${pct(data.ml_alerts, total)}%`;
+
+                renderSeverities($("severity-list"), data.severities);
+                renderBarList($("top-rules"), data.top_rules, "rule", false);
+                renderBarList($("top-ips"), data.top_ips, "ip", true);
+                renderTable(data.alerts, newCount);
+                applyFilters();
+            }
+
+            async function refresh() {
+                try {
+                    const response = await fetch("{{ url_for('main.api_alerts') }}", { cache: "no-store" });
+                    if (!response.ok) throw new Error(response.status);
+                    render(await response.json());
+                    $("live-text").textContent = paused
+                        ? "Actualisation en pause"
+                        : `Mis à jour à ${new Date().toLocaleTimeString("fr-FR")}`;
+                } catch (err) {
+                    $("live-text").textContent = "Serveur injoignable";
+                }
+            }
+
+            function start() {
+                stop();
+                timer = setInterval(refresh, REFRESH_MS);
+            }
+
+            function stop() {
+                if (timer) clearInterval(timer);
+                timer = null;
+            }
+
+            $("toggle-refresh").addEventListener("click", () => {
+                paused = !paused;
+                $("live").classList.toggle("paused", paused);
+                $("toggle-refresh").textContent = paused ? "Reprendre" : "Pause";
+                $("live-text").textContent = paused ? "Actualisation en pause" : "Actualisation auto · 10 s";
+                paused ? stop() : start();
+            });
+
+            $("refresh-now").addEventListener("click", refresh);
+            $("search").addEventListener("input", applyFilters);
+            $("filter-engine").addEventListener("change", applyFilters);
+            $("filter-severity").addEventListener("change", applyFilters);
+
+            applyFilters();
+            start();
+        })();
+    </script>
 
 </body>
 </html>

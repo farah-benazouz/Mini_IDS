@@ -35,3 +35,8 @@ data/datasets/*
 
 # Logs générés
 *.log
+# Alertes générées pendant les tests
+alerts/alerts.jsonl
+
+# Sauvegardes locales
+backup_recuperation/

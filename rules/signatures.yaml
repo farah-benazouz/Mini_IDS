@@ -1,0 +1,42 @@
+rules:
+  - id: SYN_SCAN
+    name: SYN Scan
+    description: Détection de paquets TCP SYN suspects
+    severity: HIGH
+    protocol: TCP
+    flags: "S"
+
+  - id: XMAS_SCAN
+    name: XMAS Scan
+    description: Détection de paquets TCP avec les flags FIN, PSH et URG
+    severity: HIGH
+    protocol: TCP
+    flags: "FPU"
+
+  - id: NULL_SCAN
+    name: NULL Scan
+    description: Détection de paquets TCP sans flag activé
+    severity: HIGH
+    protocol: TCP
+    flags: ""
+
+  - id: PING_SWEEP
+    name: Ping Sweep
+    description: Détection de balayage ICMP
+    severity: HIGH
+    protocol: ICMP
+    threshold: 5
+
+  - id: ICMP_FLOOD
+    name: ICMP Flood
+    description: Détection d'un volume anormal de paquets ICMP
+    severity: HIGH
+    protocol: ICMP
+    threshold: 100
+
+  - id: SYN_FLOOD
+    name: SYN Flood
+    description: Détection d'un volume anormal de paquets TCP SYN
+    severity: HIGH
+    protocol: TCP
+    threshold: 100
